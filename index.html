@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tonight’s sky planetarium</title>
+<meta name="claude:search" content="An interactive planetarium that shows the real night sky for a chosen city and date, with stars, planets, the Moon, constellations and the Milky Way over a dark treeline. A person drags and zooms around the sky, scrubs through the night, searches for objects, and steps through a guided tour built from what is up that night. Deep red theatre-style panels over a full-screen star map. Also known as a star chart, sky map or stargazing guide.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital,wght@0,500;1,500&display=swap">
+<style>
+:root{color-scheme:dark;--velvet:#3a0d15;--deep:#2a080e;--fold:#5a1a25;--cream:#f8ecdc;--dim:#d9b9ae;--rose:#ff9c8a;--sans:"Alegreya Sans",Optima,Candara,sans-serif;--serif:Alegreya,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#070b12;color:var(--cream);font:17px/1.45 var(--sans);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sky,#fx{pointer-events:none}
+#hit{position:absolute;inset:0;touch-action:none;cursor:grab;outline-offset:-4px}
+#hit:active{cursor:grabbing}
+h1,h2,p,ul{margin:0;padding:0}
+h1{font:500 34px/1.05 var(--serif)}h2{font:500 28px/1.1 var(--serif);text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;background:var(--fold);padding:0 16px;cursor:pointer}
+button:hover{background:#6f2430}
+button.main{background:var(--cream);color:var(--deep);font-weight:700}button.main:hover{background:#fff}
+button.bare{background:none;padding:0 10px;color:var(--dim);text-decoration:underline;text-underline-offset:3px}button.bare:hover{color:var(--cream)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+input,select{font-size:16px;height:44px;border:1px solid #7d3a45;border-radius:6px;background:var(--deep);padding:0 12px;width:100%}
+input::placeholder{color:var(--dim)}
+#panel{position:absolute;left:16px;top:16px;width:360px;max-height:calc(100% - 132px);overflow:auto;background:var(--velvet);border-radius:10px;padding:20px;display:grid;gap:14px}
+#panel .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#panel .row .bare{margin-left:auto}
+.sub{color:var(--dim)}
+.where{background:var(--deep);border-radius:6px;padding:10px 14px}
+.where b{display:block;font-weight:700;color:var(--rose)}
+#panel .go{position:sticky;bottom:-20px;background:var(--velvet);margin:0 -20px -20px;padding:10px 20px 20px}
+#steps{display:flex;gap:4px}#steps i{flex:1;height:4px;border-radius:2px;background:#7d3a45}#steps i.on{background:var(--cream)}
+.up{list-style:none;display:grid;gap:2px}
+.up button{width:100%;min-height:46px;display:grid;grid-template-columns:74px 1fr;gap:2px 10px;align-items:center;text-align:left;background:none;padding:4px 6px;margin-inline:-6px;width:calc(100% + 12px)}
+.up button:hover{background:var(--fold)}
+.up span{font-size:15px;color:var(--dim);grid-column:2;line-height:1.2}
+.up div{height:8px;border-radius:4px;background:var(--deep);position:relative;overflow:hidden}
+.up div i{position:absolute;inset-block:0;background:var(--cream);border-radius:4px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 16px}dt{color:var(--dim)}dd{margin:0}
+#top{position:absolute;right:16px;top:16px;display:flex;gap:8px;width:min(380px,calc(100% - 408px))}
+#top button{background:var(--velvet)}#top input{background:var(--velvet)}
+#top form{flex:1;position:relative}
+#found{position:absolute;top:50px;left:0;right:0;background:var(--velvet);border-radius:8px;list-style:none;overflow:hidden;z-index:5}
+#found li{padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}#found li[aria-selected=true],#found li:hover{background:var(--fold)}
+#found span{color:var(--dim)}
+#set{position:absolute;right:16px;top:68px;width:min(340px,calc(100% - 32px));max-height:calc(100% - 184px);overflow:auto;background:var(--velvet);border-radius:10px;padding:18px;display:grid;gap:14px;z-index:4}
+#set label.f{display:grid;gap:4px}#set .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#set label.c{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
+#set input[type=checkbox]{width:20px;height:20px;accent-color:var(--rose);flex:none}
+#set small{font-size:14px;color:var(--dim)}
+#bar{position:absolute;inset:auto 0 0 0;background:var(--velvet);padding:12px 16px 14px;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:12px;align-items:center}
+#clock{font:500 26px/1 var(--serif);min-width:104px;font-variant-numeric:tabular-nums}
+#day{width:158px}
+#night{position:relative;height:44px}
+#track{position:absolute;inset:9px 0 20px;border-radius:8px}
+#night span{position:absolute;bottom:-3px;font-size:13px;line-height:1.2;color:var(--dim);transform:translateX(-50%);white-space:nowrap}
+#slide{position:absolute;inset:0 0 auto;height:34px;margin:0;padding:0;border:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer}
+#slide::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:30px;border-radius:4px;background:var(--cream);border:2px solid var(--deep)}
+#slide::-moz-range-thumb{width:10px;height:28px;border-radius:4px;background:var(--cream);border:2px solid var(--deep)}
+#red{position:absolute;inset:0;background:#ff2a10;mix-blend-mode:multiply;pointer-events:none;z-index:9}
+#zoom{position:absolute;right:16px;bottom:104px;display:grid;gap:6px}#zoom button{width:44px;padding:0;font-size:24px;background:var(--velvet)}
+#set:not([hidden])~#zoom{display:none}
+@media(max-width:760px){
+ #panel{left:0;right:0;top:auto;bottom:113px;width:auto;max-height:41%;border-radius:12px 12px 0 0;padding:16px;gap:10px;border-bottom:1px solid var(--fold)}
+ #top{left:12px;right:12px;top:12px;width:auto}#set{top:64px;right:12px}
+ h1{font-size:28px}h2{font-size:24px}
+ #bar{grid-template-columns:auto 1fr auto auto;padding:8px 12px 10px;gap:6px 10px;height:114px}#night{grid-column:1/-1;grid-row:2}#clock{font-size:21px;min-width:0;white-space:nowrap}#bar button{padding:0 12px}#day{width:138px;padding:0 8px}#panel .go{bottom:-16px;margin:0 -16px -16px;padding:8px 16px 12px}
+ #zoom{display:none}
+}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="sky"></canvas><canvas id="fx"></canvas>
+<div id="hit" tabindex="0" role="application" aria-label="Sky view. Drag or use arrow keys to look around, plus and minus to zoom, click an object to identify it."></div>
+<section id="panel" aria-live="polite"><h1>Tonight’s sky</h1><p class="sub">Working out what’s up…</p></section>
+<div id="top"><form id="find" role="search"><input id="q" type="search" placeholder="Find a star or planet" autocomplete="off" aria-label="Find a star, planet or constellation" aria-controls="found"><ul id="found" role="listbox" hidden></ul></form><button id="gear" aria-expanded="false" aria-controls="set">Settings</button></div>
+<div id="set" hidden>
+ <label class="f">Location<select id="city"></select></label>
+ <div id="own" class="two"><label class="f">Latitude<input id="lat" type="number" min="-90" max="90" step="any"></label><label class="f">Longitude<input id="lon" type="number" min="-180" max="180" step="any"></label></div>
+ <label class="f">Your sky<select id="dark"><option value="0">Dark countryside</option><option value="1">Suburb</option><option value="2">City centre</option></select></label>
+ <div><label class="c"><input type="checkbox" id="lines">Constellation lines</label>
+ <label class="c"><input type="checkbox" id="names">Names</label>
+ <label class="c"><input type="checkbox" id="milky">Milky Way</label>
+ <label class="c"><input type="checkbox" id="grid">Height and compass grid</label>
+ <label class="c"><input type="checkbox" id="redlight">Red light, to protect night vision</label></div>
+ <small>Stars: Hipparcos catalogue via d3-celestial. Sun, Moon and planets: Astronomy Engine. The treeline is a drawing, not your real horizon.</small>
+</div>
+<div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div id="bar"><button id="play">Play</button><div id="clock"></div>
+ <div id="night"><div id="track"></div><input id="slide" type="range" min="0" max="1000" step="1" aria-label="Time of night"><span id="s0"></span><span id="s2"></span></div>
+ <input id="day" type="date" aria-label="Evening of"><button id="now">Now</button></div>
+<div id="red" hidden></div>
+<script src="astronomy.js"></script><script src="stars.js"></script><script src="sky.js"></script><script src="tour.js"></script><script src="app.js"></script>
+</body></html>
